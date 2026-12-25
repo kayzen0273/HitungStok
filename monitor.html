@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zen Developer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0d12; color: #e8eaed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; }
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  .tabrow { display: flex; align-items: stretch; gap: 4px; padding: 6px 6px 0; background: #0b0d12; border-bottom: 1px solid #232838; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; scroll-behavior: smooth; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; max-width: 140px; padding: 7px 9px; border-radius: 8px 8px 0 0; background: #151821; color: #8b93a1; font-size: 12px; border: 1px solid #232838; border-bottom: none; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: #1e2433; color: #e8eaed; font-weight: 600; border-color: #2f3548; }
+  .tab img { width: 14px; height: 14px; flex-shrink: 0; border-radius: 3px; }
+  .tab .t-title { overflow: hidden; text-overflow: ellipsis; }
+  .tab .t-x { margin-left: 2px; color: #6b7280; font-size: 14px; line-height: 1; padding: 0 2px; border-radius: 4px; }
+  .tab .t-x:hover { background: #2a3142; color: #f87171; }
+  .tab-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-bottom: 4px; }
+  .tab-btn { padding: 6px 10px; border-radius: 8px; border: 1px solid #232838; background: #151821; color: #e8eaed; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .tab-btn.plus { color: #6ea8fe; font-size: 16px; padding: 4px 10px; }
+  .tab-btn.tabs-menu { color: #c7cdd8; }
+
+  .bar { display: flex; gap: 6px; padding: 8px; background: #1e2433; border-bottom: 1px solid #232838; align-items: center; flex-wrap: wrap; }
+  .bar input { flex: 1; min-width: 100px; padding: 8px 10px; border-radius: 8px; border: 1px solid #232838; background: #0b0d12; color: #e8eaed; font-size: 13px; outline: none; }
+  .bar button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838; background: #151821; color: #e8eaed; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  .mode-btn { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838; background: #151821; color: #c7cdd8; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .mode-btn.active { background: #6ea8fe; color: #0b0d12; border-color: #6ea8fe; }
+
+  #clients { padding: 6px 8px; background: #12151d; border-bottom: 1px solid #232838; font-size: 11px; color: #8b93a1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .client-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid #232838; background: #151821; color: #8b93a1; font-size: 11px; cursor: pointer; }
+  .client-chip.active { background: #6ea8fe; color: #0b0d12; border-color: #6ea8fe; font-weight: 700; }
+  #clients .clear-clients { margin-left: auto; padding: 3px 8px; border-radius: 999px; border: 1px solid #232838; background: #151821; color: #f87171; font-size: 11px; cursor: pointer; }
+
+  .stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  .screen-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #000;
+  }
+
+  #screen {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: none;
+    background: #000;
+  }
+
+  .status { position: absolute; left: 8px; bottom: 8px; font-size: 11px; color: #8b93a1; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 6px; pointer-events: none; z-index: 7; }
+
+  .vcursor { position: absolute; width: 24px; height: 24px; pointer-events: none; display: none; z-index: 5; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); transform-origin: 0 0; }
+  .vcursor.show { display: block; }
+  .vcursor svg { width: 24px; height: 24px; display: block; }
+
+  #drawCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; display: none; touch-action: none; cursor: crosshair; }
+  #drawCanvas.show { display: block; }
+
+  #imgPreview, #videoPreview {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    pointer-events: none;
+    display: none;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    border: 2px solid rgba(255,255,255,0.6);
+    opacity: 0.95;
+    max-width: 95%;
+    max-height: 90%;
+    object-fit: contain;
+  }
+  #videoPreview { background: #000; }
+
+  .keys { display: flex; gap: 6px; padding: 8px; background: #151821; border-top: 1px solid #232838; flex-wrap: wrap; align-items: center; }
+  .keys input { flex: 1; min-width: 100px; padding: 8px 10px; border-radius: 8px; border: 1px solid #232838; background: #0b0d12; color: #e8eaed; font-size: 13px; }
+  .keys button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 600; }
+
+  .mouse-controls { display: none; gap: 6px; padding: 8px; background: #12151d; border-top: 1px solid #232838; flex-wrap: wrap; }
+  .mouse-controls.show { display: flex; }
+  .mouse-controls button { flex: 1; min-width: 80px; padding: 12px; border-radius: 10px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .mouse-controls button.left { background: #6ea8fe; color: #0b0d12; border-color: #6ea8fe; }
+
+  .extra-bar { display: flex; gap: 6px; padding: 8px; background: #12151d; border-top: 1px solid #232838; flex-wrap: wrap; align-items: center; }
+  .extra-bar button { flex: 1; min-width: 78px; padding: 10px; border-radius: 10px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .extra-bar button.on { background: #ff3b30; color: #fff; border-color: #ff3b30; }
+  .extra-bar button.img { background: #22c55e; color: #052e16; border-color: #22c55e; }
+  .extra-bar button.music { background: #a855f7; color: #fff; border-color: #a855f7; }
+  .extra-bar button.video { background: #f59e0b; color: #1c1300; border-color: #f59e0b; }
+  .extra-bar label { font-size: 12px; color: #8b93a1; display: flex; align-items: center; gap: 6px; }
+  .extra-bar input[type=range] { width: 80px; accent-color: #ff3b30; }
+  .extra-bar .wval { color: #c7cdd8; width: 22px; text-align: right; }
+
+  .img-controls, .music-controls, .video-controls {
+    display: none; gap: 8px; padding: 10px 8px; background: #12151d;
+    border-top: 1px solid #232838; align-items: center; flex-wrap: wrap;
+  }
+  .img-controls.show, .music-controls.show, .video-controls.show { display: flex; }
+  .img-controls label, .video-controls label { font-size: 12px; color: #8b93a1; }
+  .img-controls input[type=range], .video-controls input[type=range] { flex: 1; min-width: 100px; accent-color: #22c55e; }
+  .video-controls input[type=range] { accent-color: #f59e0b; }
+  .img-controls .szval, .video-controls .szval { font-size: 12px; color: #c7cdd8; width: 40px; text-align: right; }
+  .img-controls button, .video-controls button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .img-controls button.del, .video-controls button.del, .music-controls button.del { background: rgba(255,69,58,0.15); color: #f87171; }
+
+  .music-controls .mname, .video-controls .vname { font-size: 12px; color: #c7cdd8; flex: 1; min-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .music-controls button { padding: 8px 12px; border-radius: 8px; border: 1px solid #232838; background: #1e2433; color: #e8eaed; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .music-controls input[type=range] { width: 90px; accent-color: #a855f7; }
+
+  .tab-modal { position: fixed; inset: 0; z-index: 9999; display: none; background: rgba(0,0,0,0.7); }
+  .tab-modal.open { display: flex; align-items: flex-end; }
+  .tab-sheet { width: 100%; max-height: 70vh; overflow-y: auto; background: #151821; border-radius: 18px 18px 0 0; border: 1px solid #232838; padding: 12px 12px 24px; }
+  .tab-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .tab-sheet-head b { font-size: 14px; }
+  .tab-sheet-head button { padding: 6px 10px; border-radius: 8px; border: 1px solid #232838; background: #0b0d12; color: #e8eaed; font-size: 12px; cursor: pointer; }
+  .tab-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #232838; background: #0b0d12; margin-bottom: 8px; cursor: pointer; }
+  .tab-item.active { border-color: #6ea8fe; background: #162033; }
+  .tab-item img { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; }
+  .tab-item .ti-body { flex: 1; min-width: 0; }
+  .tab-item .ti-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-item .ti-url { font-size: 11px; color: #8b93a1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-item .ti-x { padding: 4px 8px; border-radius: 6px; border: 1px solid #232838; background: #151821; color: #f87171; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="tabrow">
+    <div class="tabs" id="tabs"></div>
+    <div class="tab-actions">
+      <button class="tab-btn tabs-menu" id="btnTabs">Tabs ▾</button>
+      <button class="tab-btn plus" id="btnNewTab">+</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button id="back">←</button>
+    <button id="forward">→</button>
+    <input id="url" placeholder="https://...">
+    <button id="go">Go</button>
+    <button id="refresh">⟳</button>
+    <button class="mode-btn" id="btnMode">Touch</button>
+  </div>
+
+  <div id="clients">Komputer terhubung: -</div>
+
+  <div class="stage" id="stage">
+    <div class="screen-wrap">
+      <img id="screen" alt="remote screen" draggable="false">
+    </div>
+    <img id="imgPreview" alt="">
+    <video id="videoPreview" muted playsinline></video>
+    <div class="vcursor" id="vcursor">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 2 L4 20 L9 15 L12.5 22 L15.5 20.5 L12 13.5 L19 13.5 Z"
+              fill="#ffffff" stroke="#000000" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <canvas id="drawCanvas"></canvas>
+    <div class="status" id="status">menunggu frame...</div>
+  </div>
+
+  <div class="mouse-controls" id="mouseControls">
+    <button id="mcLeft" class="left">Klik Kiri</button>
+    <button id="mcRight">Klik Kanan</button>
+    <button id="mcScrollUp">Scroll ▲</button>
+    <button id="mcScrollDown">Scroll ▼</button>
+  </div>
+
+  <div class="extra-bar">
+    <button id="btnDraw">Coret</button>
+    <button id="btnClearDraw">Hapus Coretan</button>
+    <label>
+      Tebal
+      <input type="range" id="drawWidth" min="1" max="20" value="3">
+      <span class="wval" id="drawWidthVal">3</span>
+    </label>
+    <button id="btnSendImg" class="img">Kirim Gambar</button>
+    <button id="btnMusic" class="music">Putar Musik</button>
+    <button id="btnVideo" class="video">Putar Video</button>
+    <input type="file" id="imgInput" accept="image/*" style="display:none">
+    <input type="file" id="musicInput" accept="audio/*" style="display:none">
+    <input type="file" id="videoInput" accept="video/*" style="display:none">
+  </div>
+
+  <div class="img-controls" id="imgControls">
+    <label>Ukuran</label>
+    <input type="range" id="imgSize" min="20" max="100" value="50">
+    <span class="szval" id="imgSizeVal">50%</span>
+    <button id="btnRemoveImg" class="del">Hapus Foto</button>
+  </div>
+
+  <div class="music-controls" id="musicControls">
+    <span class="mname" id="musicName">-</span>
+    <button id="mPlay">▶</button>
+    <button id="mPause">⏸</button>
+    <button id="mStop">⏹</button>
+    <button id="mDelete" class="del">Hapus</button>
+    <input type="range" id="mVolume" min="0" max="100" value="100">
+  </div>
+
+  <div class="video-controls" id="videoControls">
+    <span class="vname" id="videoName">-</span>
+    <button id="vPlay">▶</button>
+    <button id="vPause">⏸</button>
+    <button id="vStop">⏹</button>
+    <button id="vLoop">Loop</button>
+    <button id="vDelete" class="del">Hapus</button>
+    <input type="range" id="vVolume" min="0" max="100" value="100">
+    <label>Ukuran</label>
+    <input type="range" id="vSize" min="20" max="100" value="60">
+    <span class="szval" id="vSizeVal">60%</span>
+  </div>
+
+  <div class="keys">
+    <input id="text" placeholder="ketik teks di sini...">
+    <button id="sendText">Kirim</button>
+    <button id="enter">Enter</button>
+    <button id="esc">Esc</button>
+  </div>
+</div>
+
+<div class="tab-modal" id="tabModal">
+  <div class="tab-sheet">
+    <div class="tab-sheet-head">
+      <b id="tabCount">Daftar Tab</b>
+      <button id="btnCloseTabs">Tutup</button>
+    </div>
+    <div id="tabList"></div>
+  </div>
+</div>
+
+<script>
+class MiniRealtime {
+  constructor(opts) {
+    this.url = opts.url; this.apiKey = opts.apiKey; this.channel = opts.channel;
+    this.onEvent = opts.onEvent || (() => {}); this.onStatus = opts.onStatus || (() => {});
+    this.ws = null; this.ref = 0; this.heartbeat = null; this.closed = false;
+  }
+  start() {
+    this.closed = false;
+    const wsUrl = `${this.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(this.apiKey)}&vsn=1.0.0`;
+    this.onStatus("connecting");
+    this.ws = new WebSocket(wsUrl);
+    this.ws.onopen = () => {
+      this.send({ topic: `realtime:${this.channel}`, event: "phx_join",
+        payload: { config: { broadcast: { ack: false, self: false } } }, ref: String(++this.ref) });
+      this.heartbeat = setInterval(() => {
+        this.send({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(++this.ref) });
+      }, 25000);
+      this.onStatus("connected");
+    };
+    this.ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.event === "broadcast" && msg.payload) {
+          this.onEvent(msg.payload.event, msg.payload.payload || {});
+        }
+      } catch (e) {}
+    };
+    this.ws.onclose = () => {
+      clearInterval(this.heartbeat); this.onStatus("disconnected");
+      if (!this.closed) setTimeout(() => this.start(), 2000);
+    };
+    this.ws.onerror = () => this.onStatus("error");
+  }
+  send(obj) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj)); }
+  broadcast(event, payload) {
+    this.send({ topic: `realtime:${this.channel}`, event: "broadcast",
+      payload: { type: "broadcast", event, payload }, ref: String(++this.ref) });
+  }
+  stop() { this.closed = true; clearInterval(this.heartbeat); if (this.ws) this.ws.close(); }
+}
+
+const SUPABASE_URL = "https://wkhhcfgntmpchrhyitrm.supabase.co";
+const SUPABASE_ANON = "sb_publishable_-oJwfL5gshWf7ITvuB5b_w_6zmqvG6j";
+const CHANNEL = "remote-chrome-demo";
+
+const screen = document.getElementById("screen");
+const stage = document.getElementById("stage");
+const vcursor = document.getElementById("vcursor");
+const imgPreview = document.getElementById("imgPreview");
+const videoPreview = document.getElementById("videoPreview");
+const statusEl = document.getElementById("status");
+const urlInput = document.getElementById("url");
+const tabsEl = document.getElementById("tabs");
+const tabModal = document.getElementById("tabModal");
+const tabListEl = document.getElementById("tabList");
+const tabCountEl = document.getElementById("tabCount");
+const btnMode = document.getElementById("btnMode");
+const mouseControls = document.getElementById("mouseControls");
+const drawCanvas = document.getElementById("drawCanvas");
+const btnDraw = document.getElementById("btnDraw");
+const clientsEl = document.getElementById("clients");
+
+const imgControls = document.getElementById("imgControls");
+const imgSize = document.getElementById("imgSize");
+const imgSizeVal = document.getElementById("imgSizeVal");
+
+const musicControls = document.getElementById("musicControls");
+const musicName = document.getElementById("musicName");
+const musicInput = document.getElementById("musicInput");
+
+const videoControls = document.getElementById("videoControls");
+const videoName = document.getElementById("videoName");
+const videoInput = document.getElementById("videoInput");
+const vSize = document.getElementById("vSize");
+const vSizeVal = document.getElementById("vSizeVal");
+
+let tabList = [];
+let activeTabId = null;
+let vw = 1280, vh = 800;
+let mode = "touch";
+let cursor = { x: 640, y: 400 };
+let lastSentCursor = 0;
+let drawMode = false;
+let drawWidth = 3;
+let currentImgW = 0.5;
+let currentVideoW = 0.6;
+let rafResize = null;
+let rafVideoResize = null;
+
+let frameLoading = false;
+let pendingFrameSrc = null;
+
+let selectedClient = null;
+const seenClients = new Map();
+
+function noteClient(id) {
+  if (!id) return;
+  if (!seenClients.has(id)) {
+    seenClients.set(id, Date.now());
+    if (!selectedClient) selectedClient = id;
+    renderClients();
+  } else {
+    seenClients.set(id, Date.now());
+  }
+}
+
+function clearClients() {
+  seenClients.clear();
+  selectedClient = null;
+  tabList = [];
+  activeTabId = null;
+  renderTabs();
+  if (tabModal.classList.contains("open")) renderTabList();
+  renderClients();
+}
+
+function renderClients() {
+  const now = Date.now();
+  for (const [id, t] of seenClients) {
+    if (now - t > 15000) seenClients.delete(id);
+  }
+  if (selectedClient && !seenClients.has(selectedClient)) selectedClient = null;
+  if (!selectedClient && seenClients.size) selectedClient = Array.from(seenClients.keys())[0];
+
+  clientsEl.innerHTML = "";
+  const label = document.createElement("span");
+  label.textContent = "Komputer terhubung:";
+  clientsEl.appendChild(label);
+
+  if (!seenClients.size) {
+    const dash = document.createElement("span");
+    dash.textContent = "-";
+    clientsEl.appendChild(dash);
+  } else {
+    seenClients.forEach((_, id) => {
+      const chip = document.createElement("span");
+      chip.className = "client-chip" + (id === selectedClient ? " active" : "");
+      chip.textContent = id;
+      chip.onclick = () => { selectedClient = id; renderClients(); };
+      clientsEl.appendChild(chip);
+    });
+  }
+
+  const clearBtn = document.createElement("button");
+  clearBtn.className = "clear-clients";
+  clearBtn.textContent = "Hapus data";
+  clearBtn.onclick = clearClients;
+  clientsEl.appendChild(clearBtn);
+}
+setInterval(renderClients, 3000);
+
+function applyFrame(src) {
+  screen.src = src;
+}
+
+function queueFrame(src) {
+  pendingFrameSrc = src;
+  if (frameLoading) return;
+  frameLoading = true;
+  const img = new Image();
+  img.onload = () => {
+    frameLoading = false;
+    const next = pendingFrameSrc;
+    pendingFrameSrc = null;
+    if (next) applyFrame(next);
+  };
+  img.onerror = () => {
+    frameLoading = false;
+    pendingFrameSrc = null;
+  };
+  img.src = src;
+}
+
+const rt = new MiniRealtime({
+  url: SUPABASE_URL, apiKey: SUPABASE_ANON, channel: CHANNEL,
+  onEvent: (event, payload) => {
+    if (event === "frame" && payload.data) {
+      noteClient(payload.clientId);
+      if (selectedClient && payload.clientId && payload.clientId !== selectedClient) return;
+      queueFrame(payload.data);
+      if (payload.activeTabId) activeTabId = payload.activeTabId;
+      if (payload.vw) vw = payload.vw;
+      if (payload.vh) vh = payload.vh;
+      statusEl.textContent = (payload.title || "") + " — " + (payload.url || "");
+      if (document.activeElement !== urlInput && payload.url) urlInput.value = payload.url;
+      highlightActiveInStrip();
+      if (mode === "mouse") { clampCursor(); updateCursorPos(); }
+      updateImgPreview();
+      updateVideoPreview();
+    }
+    if (event === "tabs" && payload.list) {
+      noteClient(payload.clientId);
+      if (selectedClient && payload.clientId && payload.clientId !== selectedClient) return;
+      tabList = payload.list;
+      renderTabs();
+      if (tabModal.classList.contains("open")) renderTabList();
+    }
+  },
+  onStatus: (s) => { if (s !== "connected") statusEl.textContent = "realtime: " + s; },
+});
+rt.start();
+
+function sendInput(payload) {
+  if (selectedClient) payload.clientId = selectedClient;
+  rt.broadcast("input", payload);
+}
+
+function activeId() {
+  if (activeTabId) return activeTabId;
+  const a = tabList.find(t => t.active);
+  return a ? a.id : null;
+}
+
+function highlightActiveInStrip() {
+  const aid = activeId();
+  tabsEl.querySelectorAll(".tab").forEach(el => {
+    const isActive = String(el.dataset.id) === String(aid);
+    el.classList.toggle("active", isActive);
+    if (isActive) el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  });
+}
+
+function renderTabs() {
+  tabsEl.innerHTML = "";
+  tabList.forEach(t => {
+    const d = document.createElement("div");
+    d.className = "tab" + (t.id === activeId() ? " active" : "");
+    d.dataset.id = t.id;
+    d.onclick = (e) => {
+      if (e.target.classList.contains("t-x")) return;
+      sendInput({ type: "switchTab", id: t.id });
+    };
+    const img = document.createElement("img");
+    img.src = t.favicon || "";
+    img.onerror = () => (img.style.visibility = "hidden");
+    const title = document.createElement("span");
+    title.className = "t-title";
+    title.textContent = t.title || t.url;
+    const x = document.createElement("span");
+    x.className = "t-x";
+    x.textContent = "×";
+    x.onclick = (e) => { e.stopPropagation(); sendInput({ type: "closeTab", id: t.id }); };
+    d.appendChild(img); d.appendChild(title); d.appendChild(x);
+    tabsEl.appendChild(d);
+  });
+  highlightActiveInStrip();
+}
+
+function renderTabList() {
+  tabCountEl.textContent = "Daftar Tab (" + tabList.length + ")";
+  tabListEl.innerHTML = "";
+  tabList.forEach(t => {
+    const el = document.createElement("div");
+    el.className = "tab-item" + (t.id === activeId() ? " active" : "");
+    el.onclick = () => {
+      sendInput({ type: "switchTab", id: t.id });
+      tabModal.classList.remove("open");
+    };
+    const img = document.createElement("img");
+    img.src = t.favicon || "";
+    img.onerror = () => (img.style.visibility = "hidden");
+    const body = document.createElement("div");
+    body.className = "ti-body";
+    body.innerHTML = `<div class="ti-title"></div><div class="ti-url"></div>`;
+    body.querySelector(".ti-title").textContent = t.title || "(tanpa judul)";
+    body.querySelector(".ti-url").textContent = t.url || "";
+    const x = document.createElement("button");
+    x.className = "ti-x";
+    x.textContent = "×";
+    x.onclick = (e) => { e.stopPropagation(); sendInput({ type: "closeTab", id: t.id }); };
+    el.appendChild(img); el.appendChild(body); el.appendChild(x);
+    tabListEl.appendChild(el);
+  });
+}
+
+document.getElementById("btnTabs").onclick = () => { renderTabList(); tabModal.classList.add("open"); };
+document.getElementById("btnCloseTabs").onclick = () => tabModal.classList.remove("open");
+tabModal.onclick = (e) => { if (e.target === tabModal) tabModal.classList.remove("open"); };
+document.getElementById("btnNewTab").onclick = () => sendInput({ type: "newTab" });
+
+btnMode.onclick = () => {
+  mode = mode === "touch" ? "mouse" : "touch";
+  btnMode.textContent = mode === "touch" ? "Touch" : "Mouse";
+  btnMode.classList.toggle("active", mode === "mouse");
+  mouseControls.classList.toggle("show", mode === "mouse");
+  vcursor.classList.toggle("show", mode === "mouse");
+  if (mode === "mouse") { clampCursor(); updateCursorPos(); }
+};
+
+function clampCursor() { cursor.x = Math.max(0, Math.min(vw - 1, cursor.x)); cursor.y = Math.max(0, Math.min(vh - 1, cursor.y)); }
+
+function screenRectInStage() {
+  const stageRect = stage.getBoundingClientRect();
+  const nw = screen.naturalWidth || vw;
+  const nh = screen.naturalHeight || vh;
+  const scale = Math.min(stageRect.width / nw, stageRect.height / nh);
+  const w = nw * scale;
+  const h = nh * scale;
+  return {
+    left: (stageRect.width - w) / 2,
+    top: (stageRect.height - h) / 2,
+    width: w,
+    height: h,
+  };
+}
+
+function updateCursorPos() {
+  if (!screen.naturalWidth) return;
+  const r = screenRectInStage();
+  const px = r.left + (cursor.x / vw) * r.width;
+  const py = r.top + (cursor.y / vh) * r.height;
+  vcursor.style.left = px + "px";
+  vcursor.style.top = py + "px";
+}
+
+function updateImgPreview() {
+  if (!imgPreview.src) return;
+  const r = screenRectInStage();
+  imgPreview.style.width = (currentImgW * r.width) + "px";
+}
+
+function updateVideoPreview() {
+  if (videoPreview.style.display === "none") return;
+  const r = screenRectInStage();
+  videoPreview.style.width = (currentVideoW * r.width) + "px";
+}
+
+window.addEventListener("resize", () => { updateCursorPos(); updateImgPreview(); updateVideoPreview(); });
+
+let lastY = 0;
+screen.addEventListener("click", (e) => {
+  if (drawMode) return;
+  if (mode !== "touch") return;
+  if (!screen.naturalWidth) return;
+  const r = screenRectInStage();
+  const rx = (e.clientX - stage.getBoundingClientRect().left - r.left) / r.width;
+  const ry = (e.clientY - stage.getBoundingClientRect().top - r.top) / r.height;
+  if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return;
+  sendInput({ type: "click", rx, ry });
+});
+
+let dragging = false, dragLast = { x: 0, y: 0 }, dragStart = { x: 0, y: 0 }, dragMoved = false;
+stage.addEventListener("touchstart", (e) => {
+  if (drawMode) return;
+  if (mode === "touch") { lastY = e.touches[0].clientY; return; }
+  if (e.touches.length === 1) {
+    dragging = true; dragLast = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    dragStart = { ...dragLast }; dragMoved = false;
+  } else if (e.touches.length === 2) {
+    dragging = false; lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+  }
+}, { passive: true });
+
+stage.addEventListener("touchmove", (e) => {
+  if (drawMode) return;
+  if (mode === "touch") {
+    e.preventDefault();
+    const y = e.touches[0].clientY;
+    const dy = (lastY - y) * 2;
+    if (Math.abs(dy) > 10) sendInput({ type: "scroll", rx: 0.5, ry: 0.5, dy: Math.round(dy) });
+    lastY = y; return;
+  }
+  e.preventDefault();
+  if (e.touches.length === 1 && dragging) {
+    const t = e.touches[0];
+    const dx = t.clientX - dragLast.x, dy = t.clientY - dragLast.y;
+    if (Math.hypot(t.clientX - dragStart.x, t.clientY - dragStart.y) > 8) dragMoved = true;
+    const r = screenRectInStage();
+    cursor.x += dx * (vw / r.width) * 1.3;
+    cursor.y += dy * (vh / r.height) * 1.3;
+    clampCursor(); updateCursorPos();
+    dragLast = { x: t.clientX, y: t.clientY };
+    const now = Date.now();
+    if (now - lastSentCursor > 30) { lastSentCursor = now; sendInput({ type: "mouseMove", x: Math.round(cursor.x), y: Math.round(cursor.y) }); }
+  } else if (e.touches.length === 2) {
+    const y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const dy = (lastY - y) * 2;
+    if (Math.abs(dy) > 10) sendInput({ type: "scroll", rx: cursor.x / vw, ry: cursor.y / vh, dy: Math.round(dy) });
+    lastY = y;
+  }
+}, { passive: false });
+
+stage.addEventListener("touchend", (e) => {
+  if (drawMode) return;
+  if (mode === "touch") return;
+  if (e.touches.length === 0) {
+    if (dragging && !dragMoved) sendInput({ type: "click", rx: cursor.x / vw, ry: cursor.y / vh });
+    dragging = false;
+  }
+}, { passive: true });
+
+document.getElementById("mcLeft").onclick = () => sendInput({ type: "click", rx: cursor.x / vw, ry: cursor.y / vh });
+document.getElementById("mcRight").onclick = () => sendInput({ type: "rightClick", rx: cursor.x / vw, ry: cursor.y / vh });
+document.getElementById("mcScrollUp").onclick = () => sendInput({ type: "scroll", rx: cursor.x / vw, ry: cursor.y / vh, dy: -300 });
+document.getElementById("mcScrollDown").onclick = () => sendInput({ type: "scroll", rx: cursor.x / vw, ry: cursor.y / vh, dy: 300 });
+
+const ctx = drawCanvas.getContext("2d");
+let drawing = false, lastPt = null, pendingSegments = [], flushTimer = null;
+
+function resizeDrawCanvas() {
+  const r = stage.getBoundingClientRect();
+  drawCanvas.width = r.width;
+  drawCanvas.height = r.height;
+}
+window.addEventListener("resize", resizeDrawCanvas);
+resizeDrawCanvas();
+
+function flushSegments() {
+  if (!pendingSegments.length) return;
+  sendInput({ type: "annotate", segments: pendingSegments });
+  pendingSegments = [];
+}
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => { flushTimer = null; flushSegments(); }, 40);
+}
+btnDraw.onclick = () => {
+  drawMode = !drawMode;
+  drawCanvas.classList.toggle("show", drawMode);
+  btnDraw.classList.toggle("on", drawMode);
+};
+document.getElementById("btnClearDraw").onclick = () => {
+  ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  sendInput({ type: "annotate", clear: true });
+};
+
+const drawWidthInput = document.getElementById("drawWidth");
+const drawWidthVal = document.getElementById("drawWidthVal");
+drawWidthInput.addEventListener("input", () => {
+  drawWidth = Number(drawWidthInput.value);
+  drawWidthVal.textContent = drawWidth;
+});
+
+function ptFromEvent(e) {
+  const r = drawCanvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+}
+drawCanvas.addEventListener("pointerdown", (e) => {
+  if (!drawMode) return;
+  drawCanvas.setPointerCapture(e.pointerId);
+  drawing = true; lastPt = ptFromEvent(e);
+});
+drawCanvas.addEventListener("pointermove", (e) => {
+  if (!drawMode || !drawing) return;
+  const pt = ptFromEvent(e);
+  if (lastPt) {
+    ctx.strokeStyle = "#ff3b30"; ctx.lineWidth = drawWidth; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(lastPt.x * drawCanvas.width, lastPt.y * drawCanvas.height);
+    ctx.lineTo(pt.x * drawCanvas.width, pt.y * drawCanvas.height);
+    ctx.stroke();
+    pendingSegments.push({ x1: lastPt.x, y1: lastPt.y, x2: pt.x, y2: pt.y, color: "#ff3b30", width: drawWidth });
+    scheduleFlush();
+  }
+  lastPt = pt;
+});
+drawCanvas.addEventListener("pointerup", () => { drawing = false; lastPt = null; flushSegments(); });
+drawCanvas.addEventListener("pointercancel", () => { drawing = false; lastPt = null; flushSegments(); });
+
+const imgInput = document.getElementById("imgInput");
+document.getElementById("btnSendImg").onclick = () => imgInput.click();
+
+function compressImage(file, maxDim = 900, quality = 0.7) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > height && width > maxDim) { height = Math.round(height * (maxDim / width)); width = maxDim; }
+        else if (height >= width && height > maxDim) { width = Math.round(width * (maxDim / height)); height = maxDim; }
+        const c = document.createElement("canvas");
+        c.width = width; c.height = height;
+        c.getContext("2d").drawImage(img, 0, 0, width, height);
+        resolve(c.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function showLocalPreview(dataUrl) {
+  imgPreview.src = dataUrl;
+  imgPreview.style.display = "block";
+  updateImgPreview();
+}
+
+async function sendImageDataUrl(dataUrl) {
+  showLocalPreview(dataUrl);
+  const w = currentImgW;
+  if (dataUrl.length < 90000) {
+    sendInput({ type: "showImage", dataUrl, w, opacity: 0.95 });
+    statusEl.textContent = "gambar terkirim (" + Math.round(dataUrl.length / 1024) + " KB)";
+    return;
+  }
+  const CHUNK = 80000;
+  const total = Math.ceil(dataUrl.length / CHUNK);
+  const id = "img" + Date.now();
+  for (let i = 0; i < total; i++) {
+    const data = dataUrl.slice(i * CHUNK, (i + 1) * CHUNK);
+    sendInput({ type: "showImageChunk", id, idx: i, total, data, w, opacity: 0.95 });
+    statusEl.textContent = "kirim gambar " + (i + 1) + "/" + total;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  statusEl.textContent = "gambar terkirim (" + Math.round(dataUrl.length / 1024) + " KB)";
+}
+
+imgInput.onchange = async () => {
+  const f = imgInput.files && imgInput.files[0];
+  if (!f) return;
+  try {
+    statusEl.textContent = "memproses gambar...";
+    const compressed = await compressImage(f, 900, 0.7);
+    await sendImageDataUrl(compressed);
+    imgControls.classList.add("show");
+  } catch (e) {
+    statusEl.textContent = "gagal proses gambar: " + e.message;
+  }
+  imgInput.value = "";
+};
+
+imgSize.addEventListener("input", () => {
+  const pct = Number(imgSize.value);
+  imgSizeVal.textContent = pct + "%";
+  currentImgW = pct / 100;
+  updateImgPreview();
+  if (rafResize) return;
+  rafResize = requestAnimationFrame(() => {
+    rafResize = null;
+    sendInput({ type: "resizeImage", w: currentImgW });
+  });
+});
+
+document.getElementById("btnRemoveImg").onclick = () => {
+  imgPreview.style.display = "none";
+  imgPreview.src = "";
+  imgControls.classList.remove("show");
+  statusEl.textContent = "foto dihapus dari layar";
+  sendInput({ type: "clearImage" });
+};
+
+document.getElementById("btnMusic").onclick = () => musicInput.click();
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result);
+      resolve(s.split(",")[1] || "");
+    };
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+musicInput.onchange = async () => {
+  const f = musicInput.files && musicInput.files[0];
+  if (!f) return;
+  try {
+    statusEl.textContent = "membaca audio...";
+    const b64 = await fileToBase64(f);
+    const CHUNK = 80000;
+    const total = Math.ceil(b64.length / CHUNK);
+    const id = "aud" + Date.now();
+    musicName.textContent = f.name;
+    musicControls.classList.add("show");
+    sendInput({ type: "clearAudio" });
+    for (let i = 0; i < total; i++) {
+      const data = b64.slice(i * CHUNK, (i + 1) * CHUNK);
+      sendInput({
+        type: "audioChunk", id, idx: i, total, data,
+        name: f.name, mime: f.type || "audio/mpeg",
+      });
+      statusEl.textContent = "kirim musik " + (i + 1) + "/" + total;
+      await new Promise(r => setTimeout(r, 40));
+    }
+    statusEl.textContent = "musik diputar: " + f.name;
+  } catch (e) {
+    statusEl.textContent = "gagal kirim musik: " + e.message;
+  }
+  musicInput.value = "";
+};
+
+document.getElementById("mPlay").onclick = () => sendInput({ type: "audioControl", action: "play" });
+document.getElementById("mPause").onclick = () => sendInput({ type: "audioControl", action: "pause" });
+document.getElementById("mStop").onclick = () => {
+  sendInput({ type: "audioControl", action: "stop" });
+  statusEl.textContent = "musik dihentikan";
+};
+document.getElementById("mDelete").onclick = () => {
+  sendInput({ type: "clearAudio" });
+  musicControls.classList.remove("show");
+  musicName.textContent = "-";
+  statusEl.textContent = "musik dihapus";
+};
+document.getElementById("mVolume").addEventListener("input", (e) => {
+  sendInput({ type: "audioControl", action: "volume", value: Number(e.target.value) / 100 });
+});
+
+document.getElementById("btnVideo").onclick = () => videoInput.click();
+
+videoInput.onchange = async () => {
+  const f = videoInput.files && videoInput.files[0];
+  if (!f) return;
+
+  if (f.size > 12 * 1024 * 1024) {
+    statusEl.textContent = "video terlalu besar (>12MB). perkecil dulu.";
+    videoInput.value = "";
+    return;
+  }
+
+  try {
+    statusEl.textContent = "membaca video...";
+    const b64 = await fileToBase64(f);
+    const CHUNK = 80000;
+    const total = Math.ceil(b64.length / CHUNK);
+    const id = "vid" + Date.now();
+
+    videoName.textContent = f.name;
+    videoControls.classList.add("show");
+    sendInput({ type: "clearVideo" });
+
+    videoPreview.src = URL.createObjectURL(f);
+    videoPreview.style.display = "block";
+    updateVideoPreview();
+    videoPreview.muted = true;
+    videoPreview.loop = true;
+    videoPreview.play().catch(() => {});
+
+    for (let i = 0; i < total; i++) {
+      const data = b64.slice(i * CHUNK, (i + 1) * CHUNK);
+      sendInput({
+        type: "videoChunk", id, idx: i, total, data,
+        name: f.name, mime: f.type || "video/mp4",
+        w: currentVideoW, opacity: 0.95,
+      });
+      statusEl.textContent = "kirim video " + (i + 1) + "/" + total;
+      await new Promise(r => setTimeout(r, 40));
+    }
+    statusEl.textContent = "video diputar: " + f.name;
+  } catch (e) {
+    statusEl.textContent = "gagal kirim video: " + e.message;
+  }
+  videoInput.value = "";
+};
+
+document.getElementById("vPlay").onclick = () => {
+  sendInput({ type: "videoControl", action: "play" });
+  videoPreview.play().catch(() => {});
+};
+document.getElementById("vPause").onclick = () => {
+  sendInput({ type: "videoControl", action: "pause" });
+  videoPreview.pause();
+};
+document.getElementById("vStop").onclick = () => {
+  sendInput({ type: "videoControl", action: "stop" });
+  videoPreview.pause();
+  videoPreview.currentTime = 0;
+  statusEl.textContent = "video dihentikan";
+};
+document.getElementById("vLoop").onclick = () => {
+  const loop = !videoPreview.loop;
+  videoPreview.loop = loop;
+  sendInput({ type: "videoControl", action: "loop", value: loop });
+  statusEl.textContent = "loop " + (loop ? "ON" : "OFF");
+};
+document.getElementById("vDelete").onclick = () => {
+  sendInput({ type: "clearVideo" });
+  videoPreview.pause();
+  videoPreview.removeAttribute("src");
+  videoPreview.load();
+  videoPreview.style.display = "none";
+  videoControls.classList.remove("show");
+  videoName.textContent = "-";
+  statusEl.textContent = "video dihapus";
+};
+document.getElementById("vVolume").addEventListener("input", (e) => {
+  sendInput({ type: "videoControl", action: "volume", value: Number(e.target.value) / 100 });
+});
+
+vSize.addEventListener("input", () => {
+  const pct = Number(vSize.value);
+  vSizeVal.textContent = pct + "%";
+  currentVideoW = pct / 100;
+  updateVideoPreview();
+  if (rafVideoResize) return;
+  rafVideoResize = requestAnimationFrame(() => {
+    rafVideoResize = null;
+    sendInput({ type: "videoControl", action: "resize", value: currentVideoW });
+  });
+});
+
+document.getElementById("go").onclick = () => {
+  const url = urlInput.value.trim();
+  if (url) sendInput({ type: "navigate", url });
+};
+document.getElementById("refresh").onclick = () => sendInput({ type: "reload" });
+document.getElementById("back").onclick = () => sendInput({ type: "back" });
+document.getElementById("forward").onclick = () => sendInput({ type: "forward" });
+document.getElementById("sendText").onclick = () => {
+  const t = document.getElementById("text").value;
+  if (t) { sendInput({ type: "type", text: t }); document.getElementById("text").value = ""; }
+};
+document.getElementById("enter").onclick = () => sendInput({ type: "key", key: "Enter", code: "Enter" });
+document.getElementById("esc").onclick = () => sendInput({ type: "key", key: "Escape", code: "Escape" });
+</script>
+</body>
+</html>
