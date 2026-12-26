@@ -66,6 +66,7 @@
       <a class="btn ghost" href="?id=demo" target="_blank" rel="noopener">👀 Review</a>
       <button id="btn-buat">✨ Buat</button>
     </div>
+    <div id="mine" style="margin-top:28px;text-align:left"></div>
   </section>
 
   <!-- BUAT -->
@@ -216,9 +217,12 @@ $('btn-create').onclick = async () => {
     $('status').textContent = 'Membuat link...';
     ['nameA','nameB','lblMbg','lblDaftar','textLove','cap4','cap5','cap9','proposal','congrats','titleHeart','letter','photoCaption']
       .forEach(k => { texts[k] = $('t-' + k).value.trim(); });
+    const token = newId() + newId();
+    texts.delHash = await sha256(token);
     const { error } = await sb.from('galaxilove_pages').insert({ id, photos: urls, texts });
     if (error) throw error;
     $('bar').style.width = '100%';
+    save([{ id, token, name: texts.nameA + ' & ' + texts.nameB, date: new Date().toLocaleDateString('id-ID') }, ...load()]);
     const link = location.origin + location.pathname + '?id=' + id;
     $('link').value = link; $('btn-open').href = link;
     show('hasil');
@@ -229,6 +233,36 @@ $('btn-create').onclick = async () => {
     $('btn-create').disabled = files.length < 1; $('barwrap').classList.add('hidden'); $('bar').style.width = '0';
   }
 };
+const STORE = 'gl-links';
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch (_) { return []; } };
+const save = list => { try { localStorage.setItem(STORE, JSON.stringify(list)); } catch (_) {} renderMine(); };
+function renderMine() {
+  const box = $('mine'), list = load(); box.innerHTML = '';
+  if (!list.length) return;
+  const h = document.createElement('h2'); h.textContent = 'Link buatanmu (' + list.length + ')'; box.appendChild(h);
+  list.forEach(item => {
+    const url = location.origin + location.pathname + '?id=' + item.id;
+    const row = document.createElement('div'); row.style.cssText = 'margin:10px 0;padding:12px;border:1px solid #ff2fa855;border-radius:14px';
+    const t = document.createElement('div'); t.textContent = item.name + ' · ' + item.date; row.appendChild(t);
+    const acts = document.createElement('div'); acts.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'; row.appendChild(acts);
+    const add = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = label; b.onclick = () => fn(b); acts.appendChild(b); };
+    add('Buka', () => window.open(url, '_blank', 'noopener'));
+    add('Salin', async b => { try { await navigator.clipboard.writeText(url); b.textContent = 'Tersalin ✓'; } catch (_) { prompt('Salin link ini:', url); } });
+    add('Hapus', async b => {
+      if (!confirm('Hapus link "' + item.name + '"? Link tidak bisa dibuka lagi.')) return;
+      b.disabled = true;
+      const { data, error } = await sb.rpc('galaxilove_hapus', { p_id: item.id, p_token: item.token });
+      if (error || !data) { b.disabled = false; alert('Gagal menghapus: ' + (error ? error.message : 'link tidak ditemukan')); return; }
+      save(load().filter(x => x.id !== item.id));
+    });
+    box.appendChild(row);
+  });
+}
+async function sha256(t) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+}
+renderMine();
 $('btn-copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('link').value); } catch { $('link').select(); document.execCommand('copy'); }
   $('btn-copy').textContent = 'Tersalin ✓'; setTimeout(() => $('btn-copy').textContent = 'Salin', 1800);
