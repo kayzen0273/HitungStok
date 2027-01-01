@@ -358,8 +358,8 @@ select{border:0;background:var(--clay);border-radius:13px;padding:7px 12px;font-
 <script>
 (function(){
 "use strict";
-const SUPA_URL="https://dfybelxibfyjicossnup.supabase.co";
-const SUPA_KEY="sb_publishable_Kfo7UfZywL3NENdlLFEPXQ_vFhg5aIy";
+const SUPA_URL="https://ddfznulrvseuvhhilfia.supabase.co";
+const SUPA_KEY="sb_publishable_qvDswQDC52suJoEzbB6k7w_GJHnInz2";
 const BUCKET="files";
 const PLAN_QUOTA=1024*1024*1024; // paket gratis Supabase: 1 GB. Ubah jika Anda upgrade.
 const SH=(location.hash.match(/^#s=([A-Za-z0-9]+)/)||[])[1]||null;let shared=null;
@@ -453,10 +453,15 @@ async function backfill(m){
 async function loadThumbs(){
   const need=files.filter(m=>(cat(m)==="img"||(cat(m)==="note"&&m.thumb_path))&&!thumbs[m.path]);
   const urlFor=m=>m.thumb_path||(RO()?m.path:null);
-  const ask=need.filter(urlFor);
+  const KEY="zen-thumbs",WEEK=7*86400,now=Date.now();
+  let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(_){}
+  for(const k in store)if(store[k].exp<now+3600e3)delete store[k];
+  const keep=m=>!SH&&!pathOf(m.folder_id).some(f=>f.locked);
+  const ask=need.filter(urlFor).filter(m=>{const c=keep(m)&&store[urlFor(m)];if(c)thumbs[m.path]=c.u;return!c});
   if(ask.length){
-    const {data}=await sb.storage.from(BUCKET).createSignedUrls(ask.map(urlFor),3600);
-    (data||[]).forEach(x=>{const m=ask.find(y=>urlFor(y)===x.path);if(m&&x.signedUrl)thumbs[m.path]=x.signedUrl});
+    const {data}=await sb.storage.from(BUCKET).createSignedUrls(ask.map(urlFor),WEEK);
+    (data||[]).forEach(x=>{const m=ask.find(y=>urlFor(y)===x.path);if(m&&x.signedUrl){thumbs[m.path]=x.signedUrl;if(keep(m))store[x.path]={u:x.signedUrl,exp:now+WEEK*1000}}});
+    try{localStorage.setItem(KEY,JSON.stringify(store))}catch(_){}
   }
   if(!RO())need.filter(m=>!m.thumb_path&&!bset.has(m.id)).forEach(m=>{bset.add(m.id);bq.push(m)});
   pump();
@@ -547,7 +552,7 @@ function upload(file,fid,opts){
       retryDelays:[0,2000,5000,10000,20000],
       headers:{authorization:"Bearer "+SUPA_KEY,apikey:SUPA_KEY},
       uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
-      metadata:{bucketName:BUCKET,objectName:path,contentType:file.type||"application/octet-stream",cacheControl:"3600"},
+      metadata:{bucketName:BUCKET,objectName:path,contentType:file.type||"application/octet-stream",cacheControl:"31536000"},
       chunkSize:6*1024*1024,
       onProgress:(a,b)=>{const p=Math.round(a/b*100);q.querySelector("i").style.width=p+"%";q.firstChild.textContent="Mengunggah "+file.name+" ("+p+"%)";if(opts&&opts.prog)opts.prog(p)},
       onError:err=>{
@@ -1808,7 +1813,7 @@ $("#mbody").addEventListener("touchend",e=>{
   }
   async function refresh(force){
     if(busy)return;
-    if(Date.now()-last<(force?3000:15000))return;
+    if(Date.now()-last<(force?60000:240000))return;
     if(!idle())return;
     busy=true;last=Date.now();
     try{await load()}catch(_){}
@@ -1818,7 +1823,7 @@ $("#mbody").addEventListener("touchend",e=>{
   window.addEventListener("focus",()=>refresh(true));
   window.addEventListener("online",()=>refresh(true));
   window.addEventListener("pageshow",e=>{if(e.persisted)refresh(true)});
-  setInterval(()=>refresh(false),30000);
+  setInterval(()=>refresh(false),300000);
 })();
 </script>
 </body>
